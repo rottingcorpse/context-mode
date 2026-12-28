@@ -1280,6 +1280,28 @@ describe("PRD-v2 section 9: runtime lookup", () => {
     }
   });
 
+  // Blood runs a bare path as a program only when it ends in ".blood": extensionless, `blood <file>` answers
+  // "unknown command '<file>'" and exits 2. The fake below keeps that rule, so the call fails without the suffix.
+  test("ctx_execute blood hands the runtime a script file that ends in .blood", async () => {
+    // The fake blood is a #!/bin/sh script; Windows cannot start it.
+    if (process.platform === "win32") return;
+    const root = mkdtempSync(join(tmpdir(), "cm-ex-blood-"));
+    const bin = join(root, "blood");
+    writeFileSync(bin, "#!/bin/sh\ncase \"$1\" in *.blood) cat -- \"$1\" ;; *) echo \"unknown command '$1'\" >&2; exit 2 ;; esac\n");
+    chmodSync(bin, 0o755);
+    const before = process.env.PATH;
+    try {
+      process.env.PATH = root + delimiter + before;
+      const ctx = {
+        project: { projectKey: "1".repeat(16), projectDir: join(root, "projects", "1".repeat(16)), dbPath: join(root, "projects", "1".repeat(16), "context.db"), worktree: root, containmentRoot: root, agent: "claude-code", source: "env:CLAUDE_PROJECT_DIR" },
+        sessionId: "s1", turn: 1, signal: new AbortController().signal,
+      };
+      const out = await ctxExecute.handler({ language: "blood", code: "BLOOD_SCRIPT_RAN" }, ctx);
+      assert.equal(out.isError, false, out.text);
+      assert.ok(out.text.includes("BLOOD_SCRIPT_RAN"), out.text);
+    } finally { process.env.PATH = before; rmSync(root, { recursive: true, force: true }); }
+  });
+
   // #1373: on Windows the first python.exe on PATH can be the Microsoft Store App Execution Alias; node's stat throws EACCES on
   // it, and throwIfNoEntry only silences ENOENT. A candidate that cannot be stat'ed is not runnable: skip it, take the next.
   describe("[#1373] a PATH candidate that stat cannot read is skipped", () => {

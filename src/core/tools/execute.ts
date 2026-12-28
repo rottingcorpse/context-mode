@@ -43,8 +43,10 @@ export const ctxExecuteSchema = z.object({
 
 // Interpreter and OS facts (not tunables). A9: runtimes that take code with `-c`; all others get a file.
 // D-M2-T10-7: ".js", not ".mjs": Node's syntax detection runs both require() and import code.
+// Blood runs a bare path as a program only when it ends in ".blood": extensionless, `blood <file>` answers
+// "unknown command '<file>'" and exits 2, so the generic `<runtime> <file>` call needs the suffix.
 const SCRIPT_EXT: Readonly<Record<string, string>> = Object.freeze({
-  javascript: ".js", typescript: ".ts", python: ".py", powershell: ".ps1",
+  javascript: ".js", typescript: ".ts", python: ".py", powershell: ".ps1", blood: ".blood",
 });
 const SCRIPT_NAME = "code";
 const TMP_PREFIX = "ctx-exec-";
